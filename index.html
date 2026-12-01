@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Neblina · Pedidos por QR</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F6F2E7;--ink:#17171A;--card:#fff;--mut:#55544f;--g:#1F4D3A;--c:#F0623D;--y:#F5C842;--l:#B9A8F5;--mint:#9CC9B0;--dk:#17171A;--cr:#F6F2E7}
+@media (prefers-color-scheme:dark){:root{--bg:#17171A;--ink:#F6F2E7;--card:#232326;--mut:#B5B3AA;--g:#2F7556}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 15px/1.35 'Bricolage Grotesque',system-ui,-apple-system,'Segoe UI',sans-serif;min-height:100vh}
+button,input{font:inherit;color:inherit}
+#top{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(10px + env(safe-area-inset-top,0px)) 16px 10px;border-bottom:1.5px solid var(--ink)}
+.brand{font-weight:700;font-size:20px;letter-spacing:-.5px}
+#app{max-width:480px;margin:0 auto;padding:16px 16px 40px}
+@media(min-width:700px){#app{max-width:600px}.h1{font-size:44px}}
+@media(max-width:380px){.h1{font-size:32px}}
+.h1{font-weight:700;font-size:38px;line-height:1.1;letter-spacing:-1.5px;margin:10px 0 6px;padding-top:2px;overflow-wrap:anywhere}
+.mut{color:var(--mut);font-size:13px}
+.lab{font-size:13px;color:var(--mut);margin:14px 0 5px}
+.in{width:100%;background:var(--card);border:1.5px solid var(--ink);border-radius:12px;padding:11px 12px;font-size:16px}
+.btn{display:flex;align-items:center;justify-content:space-between;width:100%;border:0;border-radius:14px;padding:14px 16px;background:var(--g);color:var(--cr);font-size:16px;cursor:pointer;margin-top:16px}
+.btn.c{background:var(--c);color:var(--dk)}
+.btn[disabled]{opacity:.6;cursor:wait}
+.mg{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.mc{border:1.5px solid var(--ink);border-radius:12px;background:var(--card);min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;font-size:14px;padding:2px}
+.mc small{font-size:11px;color:inherit}
+.mc.oc{background:var(--l);color:var(--dk)}.mc.me{background:var(--c);color:var(--dk)}
+.err{color:var(--c);font-size:14px;min-height:18px;margin-top:8px}
+.row{display:grid;grid-template-columns:60px 1fr auto;gap:10px;align-items:center;margin-top:10px}
+.th{width:60px;height:60px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:22px;color:var(--dk);font-weight:700}
+.q{display:flex;align-items:center;gap:8px}
+.qb{width:34px;height:34px;border-radius:50%;border:1.5px solid var(--ink);background:var(--card);cursor:pointer;font-size:16px;line-height:1}
+.qb.p{background:var(--g);color:var(--cr);border-color:var(--g)}
+.chips{display:flex;gap:6px;overflow-x:auto;margin:12px 0 4px;padding-bottom:4px}
+.chip{border:1.5px solid var(--ink);border-radius:999px;padding:6px 12px;background:var(--card);cursor:pointer;white-space:nowrap;font-size:13px}
+.chip.on{background:var(--ink);color:var(--bg)}
+.bar{position:sticky;bottom:12px;margin-top:18px}
+.card{background:var(--card);border:1.5px solid var(--ink);border-radius:16px;padding:14px;margin-top:12px}
+.tag{display:inline-block;border:1.5px solid var(--ink);border-radius:8px;padding:2px 8px;font-size:12px;color:var(--dk)}
+.pay{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.po{border:1.5px solid var(--ink);border-radius:14px;padding:12px 8px;text-align:center;background:var(--card);color:var(--ink);font-size:14px;cursor:pointer}
+.po.on{background:var(--g);color:var(--cr)}
+.warn{background:var(--y);color:var(--dk);border:1.5px solid var(--ink);border-radius:14px;padding:12px;margin-top:14px;font-size:14px}
+.chk{display:flex;gap:8px;align-items:center;margin-top:12px;font-size:14px}
+.sp{display:flex;justify-content:space-between;gap:8px}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.tk{background:var(--g);color:var(--cr);border-radius:20px;padding:16px;margin-top:12px}
+.tk .card{color:var(--ink)}
+</style></head>
+<body>
+<div id="top"><span class="brand">Neblina</span></div>
+<div id="app"><p class="mut">Cargando el menú…</p></div>
+<script>
+const API='https://script.google.com/macros/s/AKfycbx93_FG4XY07KFZSXLRPEU_OPK9wOAx2cck66mlCs1pFDWxZr4uA52ttbPzUFWXOgwq_w/exec';
+// Todas las peticiones van como POST de texto plano (sin Content-Type: application/json) para evitar el preflight de CORS.
+async function api(accion,datos){
+  let r;
+  try{r=await fetch(API,{method:'POST',body:JSON.stringify(Object.assign({accion},datos||{})),redirect:'follow'})}
+  catch(e){console.error('fetch falló',e);throw new Error('No se pudo contactar al servidor ('+(e&&e.message||e)+'). Revisa tu internet o que la implementación de Apps Script tenga acceso "Cualquier persona".')}
+  let j;
+  try{j=await r.json()}catch(e){throw new Error('Respuesta inesperada del servidor. Intenta de nuevo.')}
+  if(!j.ok)throw new Error(j.error||'Error del servidor');
+  return j.data;
+}
+const call=(fn,...a)=>{
+  switch(fn){
+    case 'api_inicio':return api('inicio');
+    case 'api_registrar':return api('registrar',{n:a[0],w:a[1],mesa:a[2],anterior:a[3]});
+    case 'api_crearPedido':return api('crearPedido',{pedido:a[0]});
+    case 'api_estadoPedido':return api('estadoPedido',{id:a[0],w:a[1]});
+  }
+  return Promise.reject(new Error('Acción desconocida'));
+};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>'$'+(Math.round(n*100)/100);
+const errMsg=e=>String((e&&e.message)||e).replace(/^Error:\s*/,'');
+const COL={Bebidas:'var(--c)',Comida:'var(--y)',Postres:'var(--l)'},PAL=['var(--mint)','var(--c)','var(--y)','var(--l)'];
+const colFor=c=>COL[c]||PAL[[...String(c)].reduce((a,ch)=>a+ch.charCodeAt(0),0)%PAL.length];
+const estCol=e=>e==='Cancelado'?'#c9c6bb':e==='Esperando pago'?'var(--c)':e==='En preparación'?'var(--y)':'var(--mint)';
+const U='nb_user';
+function loadU(){try{return JSON.parse(localStorage.getItem(U))}catch(e){return null}}
+function saveU(){try{localStorage.setItem(U,JSON.stringify(user))}catch(e){}}
+
+const L='nb_last';
+function loadL(){try{return JSON.parse(localStorage.getItem(L))}catch(e){return null}}
+function saveL(){try{if(last)localStorage.setItem(L,JSON.stringify(last));else localStorage.removeItem(L)}catch(e){}}
+let S={menu:[],ocup:{},total:15,mp:false},user=loadU(),cart={},scr='reg',cat='Todo',err='',busy=false,acc=false,last=loadL(),poll=null,pay='caja';
+let draft={n:user?user.n:'',w:user?user.w:'',m:user?user.m:''};
+
+async function cargar(){
+  try{const d=await call('api_inicio');S.menu=d.menu;S.ocup=d.ocupadas;S.total=d.totalMesas;S.mp=!!d.mp;if(err.startsWith('No pudimos'))err=''}
+  catch(e){err='No pudimos cargar el menú. Revisa tu conexión e intenta de nuevo.'}
+}
+async function init(){
+  await cargar();scr=user?'menu':'reg';
+  if(user&&last&&last.w===user.w){ // si dejó un pedido abierto (por ejemplo al volver de Mercado Pago), lo retoma
+    try{
+      const r=await call('api_estadoPedido',last.id,last.w);
+      if(r&&r.estado!=='Entregado'&&r.estado!=='Cancelado'){last.estado=r.estado;last.pago=r.pago;scr='ticket';clearInterval(poll);poll=setInterval(revisar,8000)}
+      else{last=null;saveL()}
+    }catch(e){}
+  }
+  render();
+}
+
+const cartItems=()=>S.menu.filter(i=>cart[i.n]).map(i=>({n:i.n,q:cart[i.n],p:i.p}));
+const cartTotal=()=>cartItems().reduce((a,i)=>a+i.q*i.p,0);
+function readDraft(){const a=$('#nm'),b=$('#wa');if(a)draft.n=a.value;if(b)draft.w=b.value.replace(/\D/g,'')}
+function pick(m){readDraft();draft.m=m;err='';render()}
+async function go(){
+  readDraft();
+  if(draft.n.trim().length<2){err='Escribe tu nombre';return render()}
+  if(!/^\d{10}$/.test(draft.w)){err='Tu WhatsApp debe tener 10 dígitos';return render()}
+  if(!draft.m){err='Elige tu mesa';return render()}
+  busy=true;err='';render();
+  try{
+    await call('api_registrar',draft.n.trim(),draft.w,draft.m,user?{m:user.m,w:user.w}:null);
+    user={n:draft.n.trim(),w:draft.w,m:draft.m};saveU();
+    await cargar();scr='menu';
+  }catch(e){err=errMsg(e)}
+  busy=false;render();
+}
+function edit(){draft={n:user.n,w:user.w,m:user.m};err='';scr='reg';cargar().then(render);render()}
+function add(idx,d){const n=S.menu[idx].n,q=(cart[n]||0)+d;if(q<=0)delete cart[n];else cart[n]=q;render()}
+function setCat(c){cat=c;render()}
+function toConf(){acc=false;err='';scr='conf';render()}
+function setAcc(v){acc=v;err=''}
+function setPay(v){pay=v;err='';render()}
+async function volver(){err='';await cargar();scr='menu';render()}
+
+async function confirmar(){
+  if(!acc){err='Acepta el aviso para continuar';return render()}
+  if(busy)return;
+  const items=cartItems();if(!items.length)return;
+  busy=true;err='';render();
+  try{
+    last=await call('api_crearPedido',{n:user.n,w:user.w,m:user.m,metodo:S.mp?pay:'caja',items:items.map(i=>({n:i.n,q:i.q}))});
+    saveL();cart={};scr='ticket';clearInterval(poll);poll=setInterval(revisar,8000);
+  }catch(e){err=errMsg(e)}
+  busy=false;render();
+}
+async function revisar(){
+  if(!last||scr!=='ticket')return;
+  try{const r=await call('api_estadoPedido',last.id,last.w);if(r){last.estado=r.estado;last.pago=r.pago;saveL();render()}}catch(e){}
+}
+async function otraRonda(){clearInterval(poll);last=null;saveL();await cargar();scr='menu';render()}
+
+function render(){
+  $('#app').innerHTML=view();
+}
+function view(){
+  if(scr==='reg'){
+    const cells=Array.from({length:S.total},(_,i)=>{const m='M'+(i+1),n=S.ocup[m]||0;
+      return `<button class="mc ${draft.m===m?'me':n?'oc':''}" onclick="pick('${m}')">${m}${draft.m===m?'<small>tú</small>':n?`<small>${n} pers.</small>`:''}</button>`}).join('');
+    return `<h1 class="h1">Pide desde<br>tu mesa</h1><div class="mut">Terraza Neblina · 2.º piso</div>
+    <div class="lab">Tu nombre</div><input class="in" id="nm" value="${esc(draft.n)}" placeholder="Ana López" autocomplete="name">
+    <div class="lab">WhatsApp (10 dígitos)</div><input class="in" id="wa" value="${esc(draft.w)}" inputmode="numeric" maxlength="10" placeholder="2281234567">
+    <div class="lab">Tu mesa <span style="margin-left:8px">· lila = ocupada</span></div><div class="mg">${cells}</div>
+    <div class="err">${esc(err)}</div><button class="btn" onclick="go()" ${busy?'disabled':''}><span>${busy?'Un momento…':'Ver menú'}</span><span>→</span></button>`}
+
+  if(scr==='menu'){
+    const cats=['Todo',...new Set(S.menu.map(i=>i.cat))];if(!cats.includes(cat))cat='Todo';
+    const n=Object.values(cart).reduce((a,b)=>a+b,0),t=cartTotal();
+    const rows=S.menu.map((i,idx)=>({i,idx})).filter(x=>cat==='Todo'||x.i.cat===cat);
+    return `<div class="sp" style="align-items:center"><div class="h1" style="font-size:28px;margin:0">Hola, ${esc(user.n.split(' ')[0])}</div><button class="chip" onclick="edit()">Mesa ${esc(user.m)} · editar</button></div>
+    <div class="chips">${cats.map(c=>`<button class="chip ${c===cat?'on':''}" onclick="setCat(this.dataset.c)" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+    ${err?`<div class="err">${esc(err)}</div>`:''}
+    ${rows.length?rows.map(({i,idx})=>`<div class="row"><div class="th" style="background:${colFor(i.cat)}">${esc(i.n[0])}</div><div><div>${esc(i.n)}</div><div class="mut">${money(i.p)}</div></div><div class="q">${cart[i.n]?`<button class="qb" onclick="add(${idx},-1)" aria-label="Quitar">−</button><span>${cart[i.n]}</span>`:''}<button class="qb p" onclick="add(${idx},1)" aria-label="Agregar">+</button></div></div>`).join(''):`<p class="mut">${err?'':'Por ahora no hay productos disponibles en esta categoría.'}</p><button class="chip" onclick="volver()">Recargar menú</button>`}
+    ${n?`<div class="bar"><button class="btn" onclick="toConf()"><span>${n} producto${n>1?'s':''}</span><span>${money(t)} · Ver pedido →</span></button></div>`:''}`}
+
+  if(scr==='conf'){
+    const it=cartItems();
+    return `<h1 class="h1" style="font-size:32px">Confirma tu pedido</h1><div class="mut">Mesa ${esc(user.m)} · ${esc(user.n)}</div>
+    <div class="card">${it.map(i=>`<div class="sp"><span>${i.q} × ${esc(i.n)}</span><span>${money(i.q*i.p)}</span></div>`).join('')}<div class="sp" style="border-top:1.5px dashed var(--ink);margin-top:10px;padding-top:10px;font-size:18px"><b>Total</b><b>${money(cartTotal())}</b></div></div>
+    ${S.mp?`<div class="lab">Cómo quieres pagar</div><div class="pay"><button class="po ${pay==='caja'?'on':''}" onclick="setPay('caja')">Pagar en caja</button><button class="po ${pay==='linea'?'on':''}" onclick="setPay('linea')">Pagar con Mercado Pago</button></div>`:`<div class="lab">Cómo pagar</div><div class="pay"><div class="po on">Pagar en caja</div></div>`}
+    ${S.mp&&pay==='linea'?`<div class="warn"><b>Pago con Mercado Pago.</b> Al confirmar te daremos el botón para pagar. Tu pedido se prepara en cuanto se confirme el pago. Una vez pagado, no se puede cancelar.</div>`:`<div class="warn"><b>Primero paga en recepción.</b> Tu pedido no se procesará hasta que hagas el pago en recepción y se registre en caja. Una vez pagado, no se puede cancelar.</div>`}
+    <label class="chk"><input type="checkbox" ${acc?'checked':''} onchange="setAcc(this.checked)"> Entiendo y acepto</label>
+    <div class="err">${esc(err)}</div>
+    <button class="btn c" onclick="confirmar()" ${busy?'disabled':''}><span>${busy?'Enviando…':'Confirmar pedido'}</span><span>→</span></button>
+    <button class="btn" style="background:none;color:var(--ink);justify-content:center;margin-top:6px" onclick="volver()">Volver al menú</button>`}
+
+  const p=last;if(!p){scr='menu';return view()}
+  const esp=p.estado==='Esperando pago',listo=p.estado==='Listo'||p.estado==='Entregado';
+  const pg=p.pago!=='Pendiente';
+  const mpPend=p.metodo==='Mercado Pago'&&!pg&&p.estado!=='Cancelado'&&String(p.link||'').startsWith('https://');
+  return `<div class="tk"><div style="font-size:16px">Pedido enviado</div>
+  <div class="card" style="margin-top:12px"><div class="mut">Ticket ${esc(p.id)}</div><div class="h1" style="font-size:30px;margin:2px 0">Mesa ${esc(p.mesa)}</div><div class="mut">${esc(p.n)} · ${esc(p.f)}</div>
+  <div style="margin-top:12px">${p.items.map(i=>`<div class="sp"><span>${i.q} × ${esc(i.n)}</span><span>${money(i.q*i.p)}</span></div>`).join('')}</div>
+  <div class="sp" style="border-top:1.5px dashed var(--ink);margin-top:10px;padding-top:10px;font-size:18px"><b>Total</b><b>${money(p.total)}</b></div>
+  <div class="acts"><span class="tag" style="background:${estCol(p.estado)}">${esc(p.estado)}</span><span class="tag" style="background:${pg?'var(--mint)':'var(--cr)'}">${pg?esc(p.pago):(p.metodo==='Mercado Pago'?'Pago pendiente':'Pago en caja')}</span></div></div>
+  <p style="margin:14px 0 0">${p.estado==='Cancelado'?'Este pedido fue cancelado. Si ya pagaste, habla con recepción.':esp?(p.metodo==='Mercado Pago'?'<b>Completa tu pago con Mercado Pago.</b> Tu pedido empezará a prepararse en cuanto se confirme.':'<b>Pasa primero a recepción a pagar.</b> Tu pedido empezará a prepararse cuando se registre tu pago.'):listo?'Tu pedido está listo. Ya puedes bajar a caja por él.':'Te avisaremos por WhatsApp cuando puedas bajar a caja por tu orden.'}</p></div>
+  ${mpPend?`<a class="btn" style="text-decoration:none;background:#009EE3;color:#fff" href="${esc(p.link)}" target="_blank" rel="noopener"><span>Pagar con Mercado Pago</span><span>↗</span></a>`:''}
+  <button class="btn c" onclick="otraRonda()"><span>Pedir otra ronda</span><span>→</span></button>`;
+}
+init();
+</script></body></html>

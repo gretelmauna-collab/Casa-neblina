@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Neblina · Caja</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F6F2E7;--ink:#17171A;--card:#fff;--mut:#55544f;--g:#1F4D3A;--c:#F0623D;--y:#F5C842;--l:#B9A8F5;--mint:#9CC9B0;--dk:#17171A;--cr:#F6F2E7}
+@media (prefers-color-scheme:dark){:root{--bg:#17171A;--ink:#F6F2E7;--card:#232326;--mut:#B5B3AA;--g:#2F7556}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 15px/1.35 'Bricolage Grotesque',system-ui,-apple-system,'Segoe UI',sans-serif;min-height:100vh}
+button,input{font:inherit;color:inherit}
+#top{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top,0px)) 16px 10px;border-bottom:1.5px solid var(--ink)}
+.brand{font-weight:700;font-size:20px;letter-spacing:-.5px}
+#app{max-width:1000px;margin:0 auto;padding:16px 16px 40px}
+.h1{font-weight:700;font-size:32px;line-height:1.1;letter-spacing:-1px;margin:10px 0 6px;padding-top:2px}
+.mh{display:flex;justify-content:space-between;align-items:baseline;margin:18px 0 8px;padding-bottom:4px;border-bottom:1.5px solid var(--ink)}
+.mh b{font-size:20px}
+.mut{color:var(--mut);font-size:13px}
+.lab{font-size:13px;color:var(--mut);margin:14px 0 5px}
+.in{width:100%;background:var(--card);border:1.5px solid var(--ink);border-radius:12px;padding:11px 12px;font-size:16px}
+.btn{display:flex;align-items:center;justify-content:space-between;width:100%;border:0;border-radius:14px;padding:14px 16px;background:var(--g);color:var(--cr);font-size:16px;cursor:pointer;margin-top:16px}
+.sm{width:auto;display:inline-flex;gap:6px;align-items:center;margin:0;padding:8px 12px;font-size:13px;border-radius:10px;border:1.5px solid var(--ink);background:var(--card);color:var(--ink);cursor:pointer}
+.sm.g{background:var(--g);color:var(--cr)}.sm.y{background:var(--y);color:var(--dk)}.sm.w{background:#25D366;color:var(--dk);text-decoration:none}
+.sm[disabled],.btn[disabled]{opacity:.6;cursor:wait}
+.err{color:var(--c);font-size:14px;min-height:18px;margin-top:8px}
+.new{background:var(--y);color:var(--dk);border:1.5px solid var(--ink);border-radius:14px;padding:10px 12px;margin-bottom:10px}
+.card{background:var(--card);border:1.5px solid var(--ink);border-radius:16px;padding:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;align-items:start}
+.sp{display:flex;justify-content:space-between;gap:8px}
+.tag{display:inline-block;border:1.5px solid var(--ink);border-radius:8px;padding:2px 8px;font-size:12px;color:var(--dk)}
+.mtag{width:44px;height:44px;border-radius:12px;background:var(--c);color:var(--dk);display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:700;flex:none}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.tabs{display:flex;gap:6px;margin:12px 0;overflow-x:auto}
+.chip{border:1.5px solid var(--ink);border-radius:999px;padding:6px 14px;background:var(--card);cursor:pointer;white-space:nowrap;font-size:14px}
+.chip.on{background:var(--ink);color:var(--bg)}
+.mg{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:6px}
+.mc{border:1.5px solid var(--ink);border-radius:12px;background:var(--card);min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:14px;padding:2px}
+.mc small{font-size:11px}
+.mc.oc{background:var(--l);color:var(--dk)}.mc.pl{background:var(--y);color:var(--dk)}
+#login{max-width:420px;margin:0 auto}
+</style></head>
+<body>
+<div id="top"><span class="brand">Neblina · Caja</span><span class="mut" id="upd"></span></div>
+<div id="app"></div>
+<script>
+const API='https://script.google.com/macros/s/AKfycbx93_FG4XY07KFZSXLRPEU_OPK9wOAx2cck66mlCs1pFDWxZr4uA52ttbPzUFWXOgwq_w/exec';
+// POST de texto plano (sin Content-Type: application/json) para evitar el preflight de CORS.
+async function api(accion,datos){
+  let r;
+  try{r=await fetch(API,{method:'POST',body:JSON.stringify(Object.assign({accion},datos||{})),redirect:'follow'})}
+  catch(e){console.error('fetch falló',e);throw new Error('No se pudo contactar al servidor ('+(e&&e.message||e)+'). Revisa tu internet o que la implementación de Apps Script tenga acceso "Cualquier persona".')}
+  let j;
+  try{j=await r.json()}catch(e){throw new Error('Respuesta inesperada del servidor.')}
+  if(!j.ok)throw new Error(j.error||'Error del servidor');
+  return j.data;
+}
+const call=(fn,...a)=>{
+  const p=a[0];
+  switch(fn){
+    case 'caja_datos':return api('cajaDatos',{pass:p});
+    case 'caja_pago':return api('cajaPago',{pass:p,id:a[1],pagado:!!a[2]});
+    case 'caja_estado':return api('cajaEstado',{pass:p,id:a[1],estado:a[2]});
+    case 'caja_cancelar':return api('cajaCancelar',{pass:p,id:a[1]});
+    case 'caja_liberar':return api('cajaLiberar',{pass:p,mesa:a[1]});
+    case 'caja_disponible':return api('cajaDisponible',{pass:p,fila:a[1],disponible:!!a[2]});
+  }
+  return Promise.reject(new Error('Acción desconocida'));
+};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>'$'+(Math.round(n*100)/100);
+const errMsg=e=>String((e&&e.message)||e).replace(/^Error:\s*/,'');
+const paid=p=>p.pago!=='Pendiente';
+const estCol=e=>e==='Cancelado'?'#c9c6bb':e==='Esperando pago'?'var(--c)':e==='En preparación'?'var(--y)':'var(--mint)';
+
+let pass='',D=null,tab='pedidos',msg='',aviso='',busy=false,vistos=new Set(),hist=false;
+const PK='nb_caja_pass';
+function savePass(v){try{if(v)sessionStorage.setItem(PK,v);else sessionStorage.removeItem(PK)}catch(e){}}
+
+function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=880;g.gain.value=.15;o.start();setTimeout(()=>{o.stop();a.close()},250)}catch(e){}}
+function sello(){$('#upd').textContent='Actualizado '+new Date().toLocaleTimeString('es-MX',{hour:'numeric',minute:'2-digit'})}
+function revisarNuevos(d){
+  const nuevos=d.pedidos.filter(p=>!vistos.has(p.id));
+  nuevos.forEach(p=>vistos.add(p.id));
+  if(nuevos.length){aviso=nuevos.length===1?'Nuevo pedido de '+nuevos[0].n+' (Mesa '+nuevos[0].mesa+')':nuevos.length+' pedidos nuevos';beep()}
+  else aviso='';
+}
+
+async function login(){
+  const v=$('#pw').value;msg='';busy=true;render();
+  try{D=await call('caja_datos',v);pass=v;savePass(v);vistos=new Set(D.pedidos.map(p=>p.id));aviso='';sello()}
+  catch(e){msg=errMsg(e)}
+  busy=false;render();
+}
+async function act(fn,...a){
+  if(busy)return;busy=true;msg='';render();
+  try{D=await call(fn,pass,...a);sello()}catch(e){msg=errMsg(e)}
+  busy=false;render();
+}
+async function refresh(){
+  if(!pass||busy)return;
+  try{const d=await call('caja_datos',pass);revisarNuevos(d);D=d;msg='';sello()}catch(e){msg=errMsg(e)}
+  render();
+}
+function setTab(t){tab=t;msg='';render()}
+function toggleHist(){hist=!hist;render()}
+function salir(){pass='';D=null;savePass('');msg='';render()}
+async function autologin(){let v='';try{v=sessionStorage.getItem(PK)||''}catch(e){}if(!v)return;busy=true;render();try{D=await call('caja_datos',v);pass=v;vistos=new Set(D.pedidos.map(p=>p.id));sello()}catch(e){savePass('')}busy=false;render()}
+setInterval(refresh,5000);
+
+function wa(p){
+  let t;
+  if(p.estado==='Esperando pago')t=p.metodo==='Mercado Pago'?`Hola ${p.n}, aún no vemos tu pago con Mercado Pago del pedido de Neblina (Mesa ${p.mesa}). Si ya pagaste, espera un momento; si no, puedes pasar a recepción a pagar.`:`Hola ${p.n}, tu pedido de Neblina (Mesa ${p.mesa}) está esperando tu pago. Pasa a recepción a pagar para empezar a prepararlo.`;
+  else if(p.estado==='En preparación')t=`Hola ${p.n}, ya registramos tu pago. Tu pedido de Neblina (Mesa ${p.mesa}) está en preparación.`;
+  else t=`Hola ${p.n}, tu pedido de Neblina (Mesa ${p.mesa}) ya está listo. Puedes bajar a caja por él`;
+  return 'https://wa.me/52'+p.w+'?text='+encodeURIComponent(t);
+}
+
+function loginV(){
+  return `<div id="login"><h1 class="h1">Caja · Neblina</h1><div class="lab">Contraseña</div>
+  <input class="in" id="pw" type="password" placeholder="Escribe la contraseña" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()">
+  <div class="err">${esc(msg)}</div>
+  <button class="btn" onclick="login()" ${busy?'disabled':''}><span>${busy?'Entrando…':'Entrar'}</span><span>→</span></button></div>`;
+}
+
+function pedidoV(p){
+  const act_=p.estado!=='Cancelado'&&(!paid(p)||p.estado!=='Entregado');
+  const b=[];
+  if(p.estado!=='Cancelado'){
+    if(p.pago==='Pendiente'){b.push(`<button class="sm g" onclick="act('caja_pago','${p.id}',1)">Marcar pagado</button>`);b.push(`<button class="sm" onclick="act('caja_cancelar','${p.id}')">Cancelar pedido</button>`)}
+    else if(p.pago==='Pagado')b.push(`<button class="sm" onclick="act('caja_pago','${p.id}',0)">↩ Quitar pago</button>`);
+  }
+  if(p.estado==='En preparación'){b.push(`<button class="sm y" onclick="act('caja_estado','${p.id}','Listo')">Marcar listo</button>`);b.push(`<button class="sm" onclick="act('caja_estado','${p.id}','Entregado')">Marcar entregado</button>`)}
+  if(p.estado==='Listo'){b.push(`<button class="sm y" onclick="act('caja_estado','${p.id}','Entregado')">Marcar entregado</button>`);b.push(`<button class="sm" onclick="act('caja_estado','${p.id}','En preparación')">↩ Volver a preparación</button>`)}
+  if(p.estado==='Entregado')b.push(`<button class="sm" onclick="act('caja_estado','${p.id}','Listo')">↩ Volver a listo</button>`);
+  if(p.estado!=='Entregado'&&p.estado!=='Cancelado')b.push(`<a class="sm w" href="${wa(p)}" target="_blank" rel="noopener">Avisar por WhatsApp</a>`);
+  return `<div class="card" style="${act_?'':'opacity:.6'}">
+    <div class="sp" style="justify-content:flex-start;align-items:center;gap:10px"><div class="mtag">${esc(p.mesa)}</div><div><b>${esc(p.n)}</b><div class="mut">${esc(p.id)} · ${esc(p.f)} · ${esc(p.metodo)}</div></div></div>
+    <div style="margin-top:10px">${p.items.map(i=>`<div>${i.q} × ${esc(i.n)}</div>`).join('')}</div>
+    <div class="sp" style="align-items:center;margin-top:8px"><b style="font-size:18px">${money(p.total)}</b>
+      <span><span class="tag" style="background:${paid(p)?'var(--mint)':'var(--c)'}">${esc(p.pago)}</span> <span class="tag" style="background:${estCol(p.estado)}">${esc(p.estado)}</span></span></div>
+    <div class="acts">${b.join('')}</div></div>`;
+}
+
+function render(){
+  if(!D){$('#app').innerHTML=loginV();return}
+  const act_=p=>p.estado!=='Cancelado'&&(!paid(p)||p.estado!=='Entregado');
+  const ps=[...D.pedidos].sort((a,b)=>act_(b)-act_(a));
+  const nAct=D.pedidos.filter(act_).length;
+  let body='';
+
+  if(tab==='pedidos'){
+    const por={};ps.filter(act_).forEach(p=>(por[p.mesa]=por[p.mesa]||[]).push(p));
+    const ks=Object.keys(por).sort((a,b)=>a.slice(1)-b.slice(1));
+    body=ks.length?ks.map(k=>{const L=por[k],pend=L.filter(p=>!paid(p)).reduce((a,p)=>a+p.total,0);
+      return `<div class="mh"><b>Mesa ${esc(k)}</b><span class="mut">${L.length} pedido${L.length>1?'s':''}${pend?' · por cobrar '+money(pend):' · todo pagado'}</span></div><div class="grid">${L.map(pedidoV).join('')}</div>`}).join(''):'<p class="mut">No hay pedidos activos. Aparecerán aquí cuando un cliente confirme el suyo.</p>';
+    const done=ps.filter(p=>!act_(p));
+    body+=`<div class="acts" style="margin-top:20px"><button class="sm" onclick="toggleHist()">${hist?'Ocultar':'Ver'} historial (${done.length})</button></div>`;
+    if(hist)body+=`<div class="grid" style="margin-top:10px">${done.map(pedidoV).join('')}</div>`;
+  }
+
+  if(tab==='mesas'){
+    const info={};D.mesas.forEach(m=>info[m.mesa]=m);
+    const cells=Array.from({length:D.totalMesas},(_,i)=>{const k='M'+(i+1),m=info[k];
+      return `<div class="mc ${m?(m.porLiberar?'pl':'oc'):''}">${k}${m?`<small>${m.saldo?money(m.saldo):m.porLiberar?'pagada':m.personas+' pers.'}</small>`:''}</div>`}).join('');
+    body=`<div class="mg">${cells}</div><p class="mut">Lila: ocupada · amarillo: todo pagado, se libera sola al pagar la última cuenta.</p>
+    <div class="grid">${[...D.mesas].sort((a,b)=>a.mesa.slice(1)-b.mesa.slice(1)).map(m=>`<div class="card sp" style="align-items:center"><div><b>${esc(m.mesa)}</b> · ${m.nombres.map(esc).join(', ')}<div class="mut">${m.saldo?'Pendiente '+money(m.saldo):'Sin saldo pendiente'}</div></div><button class="sm y" onclick="act('caja_liberar','${esc(m.mesa)}')">Liberar mesa</button></div>`).join('')}</div>`;
+  }
+
+  if(tab==='menu'){
+    const cats=[...new Set(D.menu.map(i=>i.cat))];
+    body=`<p class="mut">Para agregar productos o cambiar precios, edita la hoja de cálculo (pestaña Menu). Aquí puedes marcar rápido lo que se agotó.</p>
+    <a class="btn" style="text-decoration:none;max-width:360px" href="${esc(D.hoja)}" target="_blank" rel="noopener"><span>Abrir la hoja del menú</span><span>↗</span></a>`+
+    cats.map(c=>`<div class="lab"><b>${esc(c)}</b></div><div class="grid">${D.menu.filter(i=>i.cat===c).map(i=>`<div class="card sp" style="align-items:center;padding:10px 14px"><span>${esc(i.n)} <span class="mut">${money(i.p)}</span></span><button class="sm ${i.ok?'g':''}" onclick="act('caja_disponible',${i.fila},${i.ok?0:1})">${i.ok?'Disponible':'Agotado'}</button></div>`).join('')}</div>`).join('');
+  }
+
+  $('#app').innerHTML=`${aviso?`<div class="new"><b>${esc(aviso)}</b></div>`:''}
+  <div class="tabs"><button class="chip ${tab==='pedidos'?'on':''}" onclick="setTab('pedidos')">Pedidos · ${nAct}</button><button class="chip ${tab==='mesas'?'on':''}" onclick="setTab('mesas')">Mesas · ${D.mesas.length}</button><button class="chip ${tab==='menu'?'on':''}" onclick="setTab('menu')">Menú</button><button class="chip" onclick="salir()" style="margin-left:auto">Salir</button></div>
+  ${msg?`<div class="err">${esc(msg)}</div>`:''}${body}`;
+}
+render();autologin();
+</script></body></html>
